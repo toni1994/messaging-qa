@@ -1,0 +1,29 @@
+MISTAKES IN TEST CASES:
+
+- WRONG MODEL CLASS IMPLEMENTATION: Contact.equals() ignores the id and only takes firstname and lastname into account. The checkAllContacts test would pass even if all the ids were wrong.
+
+- TEST ISOLATION IS NOT ENSURED: The updateContact test permanently changes contact 1, so a second run fails and the outcome depends on execution order. Each test should create its own data and delete it in @AfterEach.
+
+- WRONG ASSERTJ METHOD USED: contains instead of containsExactlyInAnyOrder. Extra contacts or duplicates would not be caught.
+
+- HTTP STATUS IS NOT CHECKED: The connectionHelper method parses the body without looking at the status code, so a 4xx/5xx error ends up as an unclear Jackson exception.
+
+- RESOURCE LEAK AND REPETITION: The response in connectionHelper is not closed, and a new HttpClient and ObjectMapper are created for every call.
+
+- COVERAGE: There are no tests for lastname, DELETE, creating a new contact, or negative cases.
+
+
+
+MISTAKES IN THE APPLICATION:
+
+- LASTNAME SEARCH FILTERS BY FIRSTNAME: GET /contact/lastname/{lastname} compares against the first name instead of the last name. /lastname/Testb returns an empty list, while /lastname/Testa returns the contact "Testa Testb".
+
+- FIRSTNAME SEARCH RETURNS ONLY ONE CONTACT: GET /contact/firstname/{firstname} stops at the first match, although the specification says it returns all matching contacts. /firstname/name returns only "Firstname", not the contact "name".
+
+- CREATING A CONTACT CAN OVERWRITE ANOTHER ONE: A new contact is stored under the current number of contacts instead of under its id. After a delete, that key can already be in use, so the existing contact is silently lost.
+
+- NO INPUT VALIDATION: A negative id, a null first name and an empty last name are all accepted with 200. A body without an id is treated as id 0 and overwrites contact 0.
+
+- WRONG HTTP SEMANTICS: The upsert uses POST instead of PUT, with a verb in the URL (createOrUpdateContact). Creating a contact returns 200 instead of 201, so the client cannot tell a create from an update.
+
+- OPENAPI SPECIFICATION IS INACCURATE: The three list endpoints are documented as returning a single Contact instead of an array. Only the 200 response is documented, although the app also returns 400 and 404. No field is marked as required.

@@ -1,0 +1,50 @@
+Testing Strategy
+
+1. REQUIREMENTS ANALYSIS: I go through the requirements with the product owner and developers before implementation, and review the OpenAPI specification as early static testing (shift-left). I ask how future users will use these endpoints and look for gaps in the design:
+   - May the name be empty or null?
+   - What happens if the id in the path and the id in the body differ?
+   - Which status codes are returned, for example 204 or 404 when deleting a non-existent contact?
+   - How does search behave with special characters?
+   - Why does POST perform an upsert, when PUT is the standard method for it?
+
+2. ACCEPTANCE CRITERIA: Based on the input from the PO and developers and on the OpenAPI specification, I write them in Given-When-Then format. Each criterion is linked to at least one tes (requirement → criterion → test), so coverage can be proven in the DoD.
+
+3. TEST DISTRIBUTION AND PRIORITIES: I decide what to test at which level according to the test pyramid, and prioritise by risk.
+   - Most of the logic (validation, filtering, sorting) goes into the developers unit tests
+   - API tests cover the contract and flows, and validate responses against the OpenAPI schema
+   - If the endpoint has consumers, contract tests or an OpenAPI diff check in the pipeline protect backward compatibility
+   - I do only exploratory testing manually
+   - Testing starts once the specification is agreed and the environment is available
+
+4. TEST DESIGN AND IMPLEMENTATION: I design tests using standard techniques:
+   - Equivalence classes and boundary values: positive and negative cases for id, first name and last name
+   - State transitions: does not exist → created → updated → deleted → deleted again
+   - Decision table for the upsert: id exists or not, path id equal to body id or not
+   - Idempotency: two identical calls in a row must leave the same state
+   - Error guessing: negative id, id outside the int range, non-numeric id, malformed JSON, wrong Content-Type, empty body, unknown fields, Unicode and very long strings
+   
+   Tests must be Fast, Independent, Repeatable, Self-validating, and Timely (written during implementation or immediately after).
+
+5. TEST DATA: Each test creates its own data and cleans up after itself. Tests do not rely on the three contacts created at startup or on execution order.
+
+6. AUTOMATION: The application starts in the pipeline, not manually, with Docker containerization where needed for a consistent environment on every run.
+   - A small smoke set runs on every commit, and the full regression set runs before a release
+   - Flaky tests are fixed, not ignored
+   - I track code coverage together with requirement, since code coverage alone does not measure test quality
+   - The test report is published as a pipeline artifact
+
+7. NON-FUNCTIONAL TESTING: Determined by risk.
+   - Performance: response time, multiple parallel requests, simulated connection timeouts
+   - Concurrency: simultaneous updates of the same contact (race conditions, lost updates)
+   - Security: requests without a valid token, attempts to modify another user's objects, input validation (injection), and error responses that do not expose stack traces
+
+8. DEFECT MANAGEMENT: Each bug is reported with steps to reproduce, expected and actual behaviour, severity and priority. Every fixed bug gets a regression test.
+
+9. DEFINITION OF DONE: A feature is done when:
+   - all acceptance criteria are covered by automated tests
+   - the pipeline is green
+   - there are no open critical bugs
+   - the specification matches the behaviour
+   - the test code has been reviewed
+   - the documentation is up to date
+   - the agreed non-functional criteria are met
